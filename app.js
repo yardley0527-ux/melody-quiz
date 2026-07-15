@@ -37,6 +37,30 @@ if (!state.daily) state.daily = { last: "", streak: 0 };
 if (state.sound === undefined) state.sound = true;
 function save() { localStorage.setItem(SKEY, JSON.stringify(state)); }
 
+/* ---------- puzzle photos: bundled + user uploads (uploads stay on this device) ---------- */
+const BUNDLED = ["images/p1.jpg", "images/p2.jpg", "images/p3.jpg", "images/p4.jpg", "images/p5.jpg"];
+const PKEY = "melodyquiz-photos-v1";
+let photos = [];
+try { photos = JSON.parse(localStorage.getItem(PKEY) || "[]"); } catch (e) {}
+if (!state.hiddenBundled) state.hiddenBundled = [];
+function savePhotos() {
+  try { localStorage.setItem(PKEY, JSON.stringify(photos)); return true; }
+  catch (e) { alert("手機儲存空間不足，請先刪除幾張照片再試！"); return false; }
+}
+function photoPool() {
+  return BUNDLED.filter(f => !state.hiddenBundled.includes(f)).concat(photos);
+}
+function photoFor(subj, levelIdx) {
+  const pool = photoPool();
+  if (!pool.length) return null;
+  const si = SUBJECTS.findIndex(s => s.key === subj);
+  return pool[(si * 10 + levelIdx) % pool.length];
+}
+function puzzleArtHTML(subj, levelIdx) {
+  const p = photoFor(subj, levelIdx);
+  return p ? `<img class="puzzle-img" src="${p}" alt="拼圖">` : melodySVG(THEMES[levelIdx], levelIdx + 1);
+}
+
 /* ---------- data indexes ---------- */
 const QINDEX = {};
 for (const s of SUBJECTS) for (const q of BANK[s.key]) { q.subj = s.key; q.src = "exam"; QINDEX[q.id] = q; }
@@ -116,32 +140,39 @@ function melodySVG(theme, seed) {
   <rect width="320" height="320" fill="url(#bg${seed})"/>
   ${motifs}
   <ellipse cx="160" cy="298" rx="130" ry="18" fill="#ffffff" opacity="0.55"/>
-  <!-- ears: tall, upright, part of the hood -->
-  <g stroke="#b07845" stroke-width="3.5">
-    <ellipse cx="124" cy="66" rx="27" ry="54" fill="${t.hood}" transform="rotate(-13 124 66)"/>
-    <ellipse cx="196" cy="66" rx="27" ry="54" fill="${t.hood}" transform="rotate(13 196 66)"/>
+  <!-- hood: dome + long floppy ears drooping beside the face -->
+  <g stroke="#b07845" stroke-width="3.5" stroke-linejoin="round">
+    <ellipse cx="90" cy="158" rx="36" ry="62" fill="${t.hood}" transform="rotate(17 90 158)"/>
+    <ellipse cx="230" cy="158" rx="36" ry="62" fill="${t.hood}" transform="rotate(-17 230 158)"/>
+    <ellipse cx="160" cy="118" rx="83" ry="52" fill="${t.hood}"/>
   </g>
-  <!-- body: white, small feet, paws together -->
-  <path d="M120 214 Q160 202 200 214 L208 258 Q208 280 184 283 L136 283 Q112 280 112 258 Z" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
-  <ellipse cx="138" cy="285" rx="17" ry="10" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
-  <ellipse cx="182" cy="285" rx="17" ry="10" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
-  <ellipse cx="143" cy="234" rx="11" ry="16" fill="#fff" stroke="#b07845" stroke-width="3.5" transform="rotate(14 143 234)"/>
-  <ellipse cx="177" cy="234" rx="11" ry="16" fill="#fff" stroke="#b07845" stroke-width="3.5" transform="rotate(-14 177 234)"/>
-  <!-- hood wraps the whole head, chin included -->
-  <circle cx="160" cy="150" r="66" fill="${t.hood}" stroke="#b07845" stroke-width="3.5"/>
-  <!-- white face opening inside the hood -->
-  <ellipse cx="160" cy="161" rx="47" ry="43" fill="#fff"/>
-  <!-- eyes: small vertical ovals, wide apart -->
-  <ellipse cx="139" cy="161" rx="4.6" ry="6.8" fill="#2f2320"/>
-  <ellipse cx="181" cy="161" rx="4.6" ry="6.8" fill="#2f2320"/>
-  <circle cx="140.6" cy="158.4" r="1.5" fill="#fff"/>
-  <circle cx="182.6" cy="158.4" r="1.5" fill="#fff"/>
-  <!-- small yellow nose, no mouth -->
-  <ellipse cx="160" cy="174" rx="5.2" ry="4" fill="#f8c53f" stroke="#d9a13c" stroke-width="1.2"/>
-  <!-- flower on the hood, by the left ear -->
+  <!-- body: small, white, stubby arms and feet -->
+  <g fill="#fff" stroke="#b07845" stroke-width="3.5">
+    <ellipse cx="113" cy="228" rx="13" ry="18" transform="rotate(18 113 228)"/>
+    <ellipse cx="207" cy="228" rx="13" ry="18" transform="rotate(-18 207 228)"/>
+    <path d="M128 204 Q160 196 192 204 L197 258 Q197 276 178 277 L142 277 Q123 276 123 258 Z"/>
+    <path d="M160 236 L160 276" fill="none" stroke-width="2.5"/>
+    <ellipse cx="143" cy="279" rx="15" ry="9"/>
+    <ellipse cx="177" cy="279" rx="15" ry="9"/>
+  </g>
+  <!-- pink collar kerchief under the chin -->
+  <g fill="${t.hood}" stroke="#b07845" stroke-width="3" stroke-linejoin="round">
+    <path d="M158 196 L124 189 Q120 203 138 210 Z"/>
+    <path d="M162 196 L196 189 Q200 203 182 210 Z"/>
+  </g>
+  <!-- white face: open at the chin, tucked under the hood -->
+  <ellipse cx="160" cy="156" rx="54" ry="48" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
+  <!-- eyes / nose / small smile -->
+  <ellipse cx="136" cy="157" rx="5.2" ry="7.6" fill="#2f2320"/>
+  <ellipse cx="184" cy="157" rx="5.2" ry="7.6" fill="#2f2320"/>
+  <circle cx="137.8" cy="154.2" r="1.7" fill="#fff"/>
+  <circle cx="185.8" cy="154.2" r="1.7" fill="#fff"/>
+  <ellipse cx="160" cy="172" rx="4.6" ry="3.6" fill="#f8c53f" stroke="#d9a13c" stroke-width="1.2"/>
+  <path d="M153.5 181 Q160 186.5 166.5 181" fill="none" stroke="#b07845" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- white flower with yellow center, on her drooping ear -->
   <g>
-    ${[270,342,54,126,198].map(a => `<circle cx="${(103 + 10.5 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(96 + 10.5 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="6.6" fill="#ff6b81" stroke="#d94f5c" stroke-width="1.4"/>`).join("")}
-    <circle cx="103" cy="96" r="5.6" fill="#ffd23e" stroke="#d9a13c" stroke-width="1.4"/>
+    ${[270,342,54,126,198].map(a => `<circle cx="${(80 + 11.5 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(120 + 11.5 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="7.4" fill="#fff" stroke="#b07845" stroke-width="2"/>`).join("")}
+    <circle cx="80" cy="120" r="6" fill="#ffd23e" stroke="#d9a13c" stroke-width="1.5"/>
   </g>
   <text x="160" y="313" font-size="13" text-anchor="middle" fill="#c94277" font-weight="bold">${t.name}</text>
 </svg>`;
@@ -251,6 +282,14 @@ function showHome() {
         </div>
       </div>
     </div>
+    <div class="subject-card" data-album="1">
+      <div class="subject-emoji">📷</div>
+      <div class="subject-info">
+        <div class="subject-name">拼圖相簿</div>
+        <div class="subject-progress">${photoPool().length ? `${photoPool().length} 張照片輪流當拼圖中` : "上傳照片，把拼圖換成自己喜歡的圖！"}</div>
+      </div>
+      <div class="subject-arrow">›</div>
+    </div>
     <div class="home-stats">闖關 ${doneN}/30 · 單元 ${chDone}/${chTotal} ${doneN >= 30 && chDone >= chTotal ? "🎉 全制霸！" : ""}</div>
   </div>`);
 
@@ -260,6 +299,62 @@ function showHome() {
   app.querySelectorAll("[data-study]").forEach(el => el.onclick = () => showStudy(el.dataset.study));
   const wb = app.querySelector("[data-wrong]"); if (wb) wb.onclick = showWrongBook;
   const ga = app.querySelector("[data-gallery]"); if (ga) ga.onclick = showGallery;
+  const al = app.querySelector("[data-album]"); if (al) al.onclick = showAlbum;
+}
+
+/* ---------- puzzle photo album ---------- */
+function addPhoto(file) {
+  return new Promise(res => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const S = 640, c = document.createElement("canvas");
+      c.width = S; c.height = S;
+      const ctx = c.getContext("2d");
+      const m = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
+      photos.push(c.toDataURL("image/jpeg", 0.82));
+      if (!savePhotos()) photos.pop();
+      URL.revokeObjectURL(url);
+      res();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); res(); };
+    img.src = url;
+  });
+}
+
+function showAlbum() {
+  const bundledCells = BUNDLED.filter(f => !state.hiddenBundled.includes(f)).map(f => `
+    <div class="photo-cell"><img src="${f}" alt="內建拼圖照片"><button class="photo-del" data-b="${f}">✕</button></div>`).join("");
+  const cells = bundledCells + photos.map((p, i) => `
+    <div class="photo-cell"><img src="${p}" alt="拼圖照片 ${i + 1}"><button class="photo-del" data-i="${i}">✕</button></div>`).join("");
+  h(`<div class="screen">
+    <div class="topbar">
+      <button class="btn-back" id="back">‹</button>
+      <div><div class="topbar-title">📷 拼圖相簿</div>
+      <div class="topbar-note">照片只存在這支手機裡，不會上傳到網路</div></div>
+    </div>
+    <label class="btn-primary upload-label">＋ 新增照片（可一次選很多張）<input type="file" id="up" accept="image/*" multiple hidden></label>
+    <div class="points-hint">上傳後每一關的拼圖會輪流使用這些照片；全部刪除就變回美樂蒂圖案。太多張存不下時會提醒你。</div>
+    ${cells ? `<div class="photo-grid">${cells}</div>` : `<div class="empty-note">還沒有照片 📷<br>按上面的按鈕，選幾張喜歡的圖吧！</div>`}
+  </div>`);
+  document.getElementById("back").onclick = showHome;
+  document.getElementById("up").onchange = async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const f of files) await addPhoto(f);
+    beep([880, 1100], 0.1);
+    showAlbum();
+  };
+  app.querySelectorAll(".photo-del").forEach(btn => btn.onclick = () => {
+    if (btn.dataset.b) {
+      state.hiddenBundled.push(btn.dataset.b);
+      save();
+    } else {
+      photos.splice(+btn.dataset.i, 1);
+      savePhotos();
+    }
+    showAlbum();
+  });
 }
 
 /* ---------- exam level map ---------- */
@@ -267,7 +362,7 @@ function showLevels(subj) {
   const lv = levelsOf(subj);
   const cells = lv.map((qs, i) => {
     const rec = levelRec(subj, i), unlocked = levelUnlocked(subj, i);
-    const thumb = rec && rec.done ? melodySVG(THEMES[i], i + 1) : `<span>${unlocked ? "🧩" : "🔒"}</span>`;
+    const thumb = rec && rec.done ? puzzleArtHTML(subj, i) : `<span>${unlocked ? "🧩" : "🔒"}</span>`;
     const stars = rec && rec.done ? "⭐".repeat(rec.stars) + "☆".repeat(3 - rec.stars) : "";
     return `<div class="level-cell ${unlocked ? "" : "locked"}" data-i="${i}">
       <div class="level-thumb">${thumb}</div>
@@ -573,10 +668,10 @@ function showLevelResult() {
     <div class="result-title">第 ${quiz.levelIdx + 1} 關完成！</div>
     <div class="result-stars">${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>
     <div class="puzzle-wrap">
-      ${melodySVG(theme, quiz.levelIdx + 1)}
+      ${puzzleArtHTML(quiz.subj, quiz.levelIdx)}
       <div class="puzzle-cover" style="grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${r},1fr)">${tiles}</div>
     </div>
-    <div class="result-note">「${theme.name}」美樂蒂拼好了！<br>${quiz.firstWrong === 0 ? "全部一次答對，完美！" : `有 ${quiz.firstWrong} 題答錯，已收進錯題本`}</div>
+    <div class="result-note">${photoFor(quiz.subj, quiz.levelIdx) ? "拼圖完成！" : `「${theme.name}」美樂蒂拼好了！`}<br>${quiz.firstWrong === 0 ? "全部一次答對，完美！" : `有 ${quiz.firstWrong} 題答錯，已收進錯題本`}</div>
     ${isLast ? "" : `<button class="btn-primary" id="nextlv">下一關 ➜</button>`}
     <button class="btn-ghost" id="backlv">回關卡地圖</button>
   </div>`);
@@ -658,7 +753,7 @@ function showGallery() {
     const items = [];
     for (let i = 0; i < 10; i++) {
       const rec = levelRec(s.key, i);
-      items.push(`<div class="gallery-cell">${rec && rec.done ? melodySVG(THEMES[i], i + 1) : `<div class="gallery-locked">？</div>`}</div>`);
+      items.push(`<div class="gallery-cell">${rec && rec.done ? puzzleArtHTML(s.key, i) : `<div class="gallery-locked">？</div>`}</div>`);
     }
     return `<div class="section-title">${s.emoji} ${s.name}</div><div class="gallery-grid">${items.join("")}</div>`;
   }).join("");
