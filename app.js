@@ -38,7 +38,7 @@ if (state.sound === undefined) state.sound = true;
 function save() { localStorage.setItem(SKEY, JSON.stringify(state)); }
 
 /* ---------- puzzle photos: bundled + user uploads (uploads stay on this device) ---------- */
-const BUNDLED = ["images/p1.jpg", "images/p2.jpg", "images/p3.jpg", "images/p4.jpg", "images/p5.jpg"];
+const BUNDLED = ["images/p1.jpg", "images/p2.jpg", "images/p3.jpg", "images/p4.jpg", "images/p5.jpg", "images/p6.jpg", "images/p7.jpg"];
 const PKEY = "melodyquiz-photos-v1";
 let photos = [];
 try { photos = JSON.parse(localStorage.getItem(PKEY) || "[]"); } catch (e) {}
@@ -247,7 +247,7 @@ function showHome() {
   h(`<div class="screen">
     <div class="home-head">
       <button class="sound-btn" id="sndbtn">${state.sound ? "🔊" : "🔇"}</button>
-      <div class="mascot">${melodySVG(THEMES[6], 99).replace('viewBox="0 0 320 320"', 'viewBox="20 10 280 290"')}</div>
+      <div class="mascot"><img src="images/mascot.jpg" alt="吉祥物" onerror="this.outerHTML=''"></div>
       <div class="home-title">美樂蒂闖關大冒險</div>
       <div class="title-chip">${userTitle()} · ${state.xp || 0} XP</div>
     </div>
