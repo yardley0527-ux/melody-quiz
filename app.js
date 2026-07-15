@@ -7,6 +7,7 @@ const SUBJECTS = [
   { key: "civ",  name: "公民", emoji: "⚖️" },
 ];
 const SUBJ_NAME = Object.fromEntries(SUBJECTS.map(s => [s.key, s.name]));
+const STUDY = { hist: window.STUDY_HIST, geo: window.STUDY_GEO, civ: window.STUDY_CIV };
 
 const THEMES = [
   { motif: "🍓", bg: ["#ffe3ea", "#ffc9d8"], hood: "#ff9cc7", name: "草莓樂園" },
@@ -20,18 +21,38 @@ const THEMES = [
   { motif: "🌙", bg: ["#e9e9ff", "#d9dbff"], hood: "#ffb0d0", name: "月光晚安" },
   { motif: "👑", bg: ["#fff3d6", "#ffe7ae"], hood: "#ff8fbf", name: "小公主加冕" },
 ];
-
 const GRID = { 8: [4, 2], 9: [3, 3], 10: [5, 2] };
+const TITLES = [
+  [0, "見習小兔 🐰"], [40, "拼圖新手 🧩"], [100, "闖關小能手 🎀"],
+  [200, "美樂蒂好朋友 💗"], [350, "社會科高手 🌟"], [550, "拼圖大師 🏆"], [800, "會考大魔王剋星 👑"],
+];
 
 /* ---------- state ---------- */
 const SKEY = "melodyquiz-v1";
-let state = { levels: {}, wrong: {} };
+let state = { levels: {}, wrong: {}, chapters: {}, points: {}, xp: 0, sound: true, daily: { last: "", streak: 0 } };
 try { state = Object.assign(state, JSON.parse(localStorage.getItem(SKEY) || "{}")); } catch (e) {}
+if (!state.chapters) state.chapters = {};
+if (!state.points) state.points = {};
+if (!state.daily) state.daily = { last: "", streak: 0 };
+if (state.sound === undefined) state.sound = true;
 function save() { localStorage.setItem(SKEY, JSON.stringify(state)); }
 
-/* ---------- data ---------- */
+/* ---------- data indexes ---------- */
 const QINDEX = {};
-for (const s of SUBJECTS) for (const q of BANK[s.key]) { q.subj = s.key; QINDEX[q.id] = q; }
+for (const s of SUBJECTS) for (const q of BANK[s.key]) { q.subj = s.key; q.src = "exam"; QINDEX[q.id] = q; }
+const CHAPTERS = {};       // chId -> chapter object (with subj, bookTitle)
+for (const s of SUBJECTS) {
+  for (const b of STUDY[s.key].books) {
+    for (const ch of b.chapters) {
+      ch.subj = s.key; ch.bookNo = b.book; ch.bookTitle = b.title;
+      CHAPTERS[ch.id] = ch;
+      ch.questions.forEach((q, i) => {
+        q.id = `${ch.id}-${i}`; q.subj = s.key; q.src = "study"; q.chId = ch.id;
+        QINDEX[q.id] = q;
+      });
+    }
+  }
+}
 
 function levelsOf(subj) {
   const list = BANK[subj];
@@ -44,9 +65,41 @@ function levelsOf(subj) {
   }
   return out;
 }
-
 function levelRec(subj, i) { return state.levels[`${subj}-${i}`] || null; }
 function levelUnlocked(subj, i) { return i === 0 || !!(levelRec(subj, i - 1) || {}).done; }
+function chapterRec(id) { return state.chapters[id] || null; }
+function userTitle() {
+  let t = TITLES[0][1];
+  for (const [xp, name] of TITLES) if ((state.xp || 0) >= xp) t = name;
+  return t;
+}
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/* ---------- sound & haptics ---------- */
+let actx = null;
+function beep(freqs, dur, type, vol) {
+  if (!state.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, actx.currentTime + i * dur);
+      g.gain.linearRampToValueAtTime(vol || 0.12, actx.currentTime + i * dur + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + (i + 1) * dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(actx.currentTime + i * dur); o.stop(actx.currentTime + (i + 1) * dur + 0.05);
+    });
+  } catch (e) {}
+}
+const sndOk = () => beep([660, 880], 0.12);
+const sndCombo = () => beep([660, 880, 1100], 0.11);
+const sndBad = () => beep([300, 220], 0.16, "triangle", 0.10);
+const sndWin = () => beep([523, 659, 784, 1047], 0.15);
+const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
 /* ---------- melody svg ---------- */
 function melodySVG(theme, seed) {
@@ -63,22 +116,16 @@ function melodySVG(theme, seed) {
   <rect width="320" height="320" fill="url(#bg${seed})"/>
   ${motifs}
   <ellipse cx="160" cy="296" rx="130" ry="20" fill="#ffffff" opacity="0.55"/>
-  <!-- ears -->
   <g stroke="#d94f8c" stroke-width="3">
     <ellipse cx="112" cy="86" rx="26" ry="54" fill="${t.hood}" transform="rotate(-24 112 86)"/>
     <ellipse cx="208" cy="86" rx="26" ry="54" fill="${t.hood}" transform="rotate(24 208 86)"/>
   </g>
-  <!-- body -->
   <path d="M118 216 Q160 196 202 216 L216 274 Q160 292 104 274 Z" fill="#fff" stroke="#d94f8c" stroke-width="3"/>
   <path d="M126 224 Q160 208 194 224 L200 252 Q160 264 120 252 Z" fill="${t.hood}" opacity="0.5"/>
-  <!-- arms -->
   <ellipse cx="112" cy="238" rx="15" ry="22" fill="#fff" stroke="#d94f8c" stroke-width="3" transform="rotate(18 112 238)"/>
   <ellipse cx="208" cy="238" rx="15" ry="22" fill="#fff" stroke="#d94f8c" stroke-width="3" transform="rotate(-18 208 238)"/>
-  <!-- hood -->
   <circle cx="160" cy="152" r="64" fill="${t.hood}" stroke="#d94f8c" stroke-width="3"/>
-  <!-- face -->
   <ellipse cx="160" cy="160" rx="47" ry="42" fill="#fff"/>
-  <!-- eyes / nose / mouth / blush -->
   <ellipse cx="141" cy="158" rx="4.6" ry="6.4" fill="#3a2733"/>
   <ellipse cx="179" cy="158" rx="4.6" ry="6.4" fill="#3a2733"/>
   <circle cx="142.6" cy="155.6" r="1.5" fill="#fff"/>
@@ -87,12 +134,10 @@ function melodySVG(theme, seed) {
   <path d="M153 179 Q160 185 167 179" fill="none" stroke="#3a2733" stroke-width="2.4" stroke-linecap="round"/>
   <circle cx="128" cy="172" r="6.5" fill="#ffb0c8" opacity="0.75"/>
   <circle cx="192" cy="172" r="6.5" fill="#ffb0c8" opacity="0.75"/>
-  <!-- flower on left ear -->
   <g>
     ${[0,72,144,216,288].map(a => `<circle cx="${(104 + 11 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(58 + 11 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="7" fill="#ff5f8f" stroke="#d94f8c" stroke-width="1.5"/>`).join("")}
     <circle cx="104" cy="58" r="6" fill="#ffd23e" stroke="#d9a13c" stroke-width="1.5"/>
   </g>
-  <!-- bow under chin -->
   <g stroke="#d94f8c" stroke-width="2">
     <path d="M160 205 L142 195 Q136 205 142 214 Z" fill="#ff5f8f"/>
     <path d="M160 205 L178 195 Q184 205 178 214 Z" fill="#ff5f8f"/>
@@ -114,10 +159,11 @@ function mulberry(a) {
 const app = document.getElementById("app");
 function h(html) { app.innerHTML = html; app.scrollTop = 0; window.scrollTo(0, 0); }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-function confettiBurst() {
+function confettiBurst(n) {
   const icons = ["🎀", "💗", "⭐", "🌸", "✨"];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < (n || 14); i++) {
     const el = document.createElement("div");
     el.className = "confetti";
     el.textContent = icons[Math.floor(Math.random() * icons.length)];
@@ -128,53 +174,100 @@ function confettiBurst() {
   }
 }
 
-/* ---------- screens ---------- */
+/* ---------- home ---------- */
 function showHome() {
   const wrongN = Object.keys(state.wrong).length;
   let doneN = 0;
   for (const s of SUBJECTS) for (let i = 0; i < 10; i++) if ((levelRec(s.key, i) || {}).done) doneN++;
-  const cards = SUBJECTS.map(s => {
+  let chDone = 0, chTotal = 0;
+  for (const id in CHAPTERS) { chTotal++; if ((chapterRec(id) || {}).done) chDone++; }
+  const today = todayStr();
+  const dailyDone = state.daily.last === today;
+
+  const examCards = SUBJECTS.map(s => {
     let done = 0;
     for (let i = 0; i < 10; i++) if ((levelRec(s.key, i) || {}).done) done++;
     return `<div class="subject-card" data-subj="${s.key}">
       <div class="subject-emoji">${s.emoji}</div>
       <div class="subject-info">
         <div class="subject-name">${s.name}</div>
-        <div class="subject-progress">完成 ${done} / 10 關 · 共 ${BANK[s.key].length} 題</div>
+        <div class="subject-progress">完成 ${done} / 10 關 · 歷屆 ${BANK[s.key].length} 題</div>
         <div class="bar"><i style="width:${done * 10}%"></i></div>
       </div>
       <div class="subject-arrow">›</div>
     </div>`;
   }).join("");
+
+  const studyCards = SUBJECTS.map(s => {
+    const books = STUDY[s.key].books;
+    let done = 0, total = 0;
+    for (const b of books) for (const ch of b.chapters) { total++; if ((chapterRec(ch.id) || {}).done) done++; }
+    return `<div class="subject-card" data-study="${s.key}">
+      <div class="subject-emoji">${s.emoji}</div>
+      <div class="subject-info">
+        <div class="subject-name">${s.name}重點</div>
+        <div class="subject-progress">${done} / ${total} 單元 · 6 冊重點＋練習題</div>
+        <div class="bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></div>
+      </div>
+      <div class="subject-arrow">›</div>
+    </div>`;
+  }).join("");
+
   h(`<div class="screen">
     <div class="home-head">
+      <button class="sound-btn" id="sndbtn">${state.sound ? "🔊" : "🔇"}</button>
       <div class="mascot">${melodySVG(THEMES[6], 99).replace('viewBox="0 0 320 320"', 'viewBox="20 10 280 290"')}</div>
       <div class="home-title">美樂蒂闖關大冒險</div>
-      <div class="home-sub">會考社會科 · 111–115 年歷屆試題</div>
+      <div class="title-chip">${userTitle()} · ${state.xp || 0} XP</div>
     </div>
-    ${cards}
-    <div class="subject-card wrongbook-card" data-wrong="1">
-      <div class="subject-emoji">📖</div>
+
+    <div class="daily-card ${dailyDone ? "done" : ""}" id="daily">
+      <div class="subject-emoji">${dailyDone ? "✅" : "🌞"}</div>
       <div class="subject-info">
-        <div class="subject-name">錯題本 ${wrongN ? `<span class="badge">${wrongN}</span>` : ""}</div>
-        <div class="subject-progress">${wrongN ? "把答錯的題目再練一次，練會就消失囉" : "目前沒有錯題，太棒了！"}</div>
+        <div class="subject-name">每日挑戰</div>
+        <div class="subject-progress">${dailyDone ? "今天完成了！明天再來 💗" : "今日 10 題等著你"}${state.daily.streak > 1 || (state.daily.streak === 1 && dailyDone) ? ` · 連續 ${state.daily.streak} 天 🔥` : ""}</div>
       </div>
       <div class="subject-arrow">›</div>
     </div>
-    <div class="home-stats">已通過 ${doneN} / 30 關 ${doneN >= 30 ? "🎉 全部破關！" : ""}</div>
+
+    <div class="section-title">🧩 歷屆試題闖關</div>
+    ${examCards}
+    <div class="section-title">📚 課本重點複習</div>
+    ${studyCards}
+
+    <div class="row2">
+      <div class="subject-card wrongbook-card" data-wrong="1">
+        <div class="subject-emoji">📖</div>
+        <div class="subject-info">
+          <div class="subject-name">錯題本 ${wrongN ? `<span class="badge">${wrongN}</span>` : ""}</div>
+          <div class="subject-progress">${wrongN ? "再練一次就會了" : "空空的，讚！"}</div>
+        </div>
+      </div>
+      <div class="subject-card" data-gallery="1">
+        <div class="subject-emoji">🖼️</div>
+        <div class="subject-info">
+          <div class="subject-name">美樂蒂圖鑑</div>
+          <div class="subject-progress">收集 ${doneN} / 30 張</div>
+        </div>
+      </div>
+    </div>
+    <div class="home-stats">闖關 ${doneN}/30 · 單元 ${chDone}/${chTotal} ${doneN >= 30 && chDone >= chTotal ? "🎉 全制霸！" : ""}</div>
   </div>`);
+
+  document.getElementById("sndbtn").onclick = () => { state.sound = !state.sound; save(); showHome(); };
+  document.getElementById("daily").onclick = startDaily;
   app.querySelectorAll("[data-subj]").forEach(el => el.onclick = () => showLevels(el.dataset.subj));
-  const wb = app.querySelector("[data-wrong]");
-  if (wb) wb.onclick = showWrongBook;
+  app.querySelectorAll("[data-study]").forEach(el => el.onclick = () => showStudy(el.dataset.study));
+  const wb = app.querySelector("[data-wrong]"); if (wb) wb.onclick = showWrongBook;
+  const ga = app.querySelector("[data-gallery]"); if (ga) ga.onclick = showGallery;
 }
 
+/* ---------- exam level map ---------- */
 function showLevels(subj) {
   const lv = levelsOf(subj);
   const cells = lv.map((qs, i) => {
     const rec = levelRec(subj, i), unlocked = levelUnlocked(subj, i);
-    const thumb = rec && rec.done
-      ? melodySVG(THEMES[i], i + 1)
-      : `<span>${unlocked ? "🧩" : "🔒"}</span>`;
+    const thumb = rec && rec.done ? melodySVG(THEMES[i], i + 1) : `<span>${unlocked ? "🧩" : "🔒"}</span>`;
     const stars = rec && rec.done ? "⭐".repeat(rec.stars) + "☆".repeat(3 - rec.stars) : "";
     return `<div class="level-cell ${unlocked ? "" : "locked"}" data-i="${i}">
       <div class="level-thumb">${thumb}</div>
@@ -187,7 +280,7 @@ function showLevels(subj) {
     <div class="topbar">
       <button class="btn-back" id="back">‹</button>
       <div><div class="topbar-title">${s.emoji} ${s.name}闖關</div>
-      <div class="topbar-note">答對題目收集拼圖，拼出美樂蒂！</div></div>
+      <div class="topbar-note">答對收集拼圖，拼出美樂蒂！</div></div>
     </div>
     <div class="level-grid">${cells}</div>
   </div>`);
@@ -198,29 +291,113 @@ function showLevels(subj) {
   });
 }
 
-/* ---------- quiz ---------- */
+/* ---------- study browser ---------- */
+function showStudy(subj) {
+  const st = STUDY[subj];
+  const books = st.books.map(b => {
+    const rows = b.chapters.map(ch => {
+      const rec = chapterRec(ch.id);
+      const known = Object.keys(state.points[ch.id] || {}).length;
+      const stars = rec && rec.done ? "⭐".repeat(rec.stars) : "";
+      return `<div class="chapter-row" data-ch="${ch.id}">
+        <div class="chapter-badge">${rec && rec.done ? "🏅" : "📖"}</div>
+        <div class="chapter-info">
+          <div class="chapter-title">${esc(ch.title)}</div>
+          <div class="chapter-sub">重點 ${known}/${ch.points.length} · 練習 ${ch.questions.length} 題 ${stars}</div>
+        </div>
+        <div class="subject-arrow">›</div>
+      </div>`;
+    }).join("");
+    return `<div class="book-block">
+      <div class="book-title">第 ${b.book} 冊 · ${esc(b.title)}</div>
+      ${rows}
+    </div>`;
+  }).join("");
+  h(`<div class="screen">
+    <div class="topbar">
+      <button class="btn-back" id="back">‹</button>
+      <div><div class="topbar-title">${st.emoji} ${st.name}重點複習</div>
+      <div class="topbar-note">先讀重點，再做練習拿徽章（章節依課綱整理）</div></div>
+    </div>
+    ${books}
+  </div>`);
+  document.getElementById("back").onclick = showHome;
+  app.querySelectorAll(".chapter-row").forEach(el => el.onclick = () => showChapter(el.dataset.ch));
+}
+
+function showChapter(chId) {
+  const ch = CHAPTERS[chId];
+  const knownMap = state.points[chId] || {};
+  const rec = chapterRec(chId);
+  const pts = ch.points.map((p, i) => `
+    <div class="point-card ${knownMap[i] ? "known" : ""}" data-i="${i}">
+      <span class="point-check">${knownMap[i] ? "💗" : "🤍"}</span>
+      <span class="point-text">${esc(p)}</span>
+    </div>`).join("");
+  h(`<div class="screen">
+    <div class="topbar">
+      <button class="btn-back" id="back">‹</button>
+      <div><div class="topbar-title">${esc(ch.title)}</div>
+      <div class="topbar-note">${SUBJ_NAME[ch.subj]} · 第 ${ch.bookNo} 冊 ${rec && rec.done ? " · 🏅 已通過" : ""}</div></div>
+    </div>
+    <div class="points-hint">背起來一條就點一下愛心 👇</div>
+    ${pts}
+    <button class="btn-primary" id="practice">開始練習（${ch.questions.length} 題）➜</button>
+  </div>`);
+  document.getElementById("back").onclick = () => showStudy(ch.subj);
+  document.getElementById("practice").onclick = () => startChapterQuiz(chId);
+  app.querySelectorAll(".point-card").forEach(el => el.onclick = () => {
+    const i = el.dataset.i;
+    state.points[chId] = state.points[chId] || {};
+    if (state.points[chId][i]) delete state.points[chId][i];
+    else { state.points[chId][i] = 1; beep([880], 0.08); }
+    save();
+    showChapter(chId);
+    window.scrollTo(0, el.offsetTop - 120);
+  });
+}
+
+/* ---------- quiz engine ---------- */
 let quiz = null;
 
 function startQuiz(subj, levelIdx) {
   const qs = levelsOf(subj)[levelIdx];
-  quiz = {
-    subj, levelIdx, mode: "level",
-    queue: qs.slice(), retry: [], idx: 0,
-    total: qs.length, gotPieces: 0, firstWrong: 0,
-    answered: {},           // id -> "ok" | "ng" (first try)
-    inRetry: false,
-  };
+  quiz = { subj, levelIdx, mode: "level", queue: qs.slice(), retry: [], idx: 0,
+    total: qs.length, gotPieces: 0, firstWrong: 0, answered: {}, inRetry: false, streak: 0 };
+  renderQuestion();
+}
+
+function startChapterQuiz(chId) {
+  const ch = CHAPTERS[chId];
+  quiz = { mode: "chapter", chId, subj: ch.subj, queue: ch.questions.slice(), retry: [], idx: 0,
+    total: ch.questions.length, gotPieces: 0, firstWrong: 0, answered: {}, inRetry: false, streak: 0 };
   renderQuestion();
 }
 
 function startReview(qids) {
-  quiz = {
-    mode: "review",
-    queue: qids.map(id => QINDEX[id]).filter(Boolean),
-    retry: [], idx: 0, total: qids.length,
-    gotPieces: 0, firstWrong: 0, answered: {}, inRetry: false, fixed: 0,
-  };
+  quiz = { mode: "review", queue: qids.map(id => QINDEX[id]).filter(Boolean), retry: [], idx: 0,
+    total: qids.length, gotPieces: 0, firstWrong: 0, answered: {}, inRetry: false, fixed: 0, streak: 0 };
   if (!quiz.queue.length) return showWrongBook();
+  renderQuestion();
+}
+
+function startDaily() {
+  const today = todayStr();
+  if (state.daily.last === today) { showDailyDone(); return; }
+  const seed = parseInt(today.replace(/-/g, ""), 10) % 2147483647;
+  const rnd = mulberry(seed);
+  const pool = Object.values(QINDEX);
+  const chosen = [];
+  const used = new Set();
+  while (chosen.length < 10 && used.size < pool.length) {
+    const i = Math.floor(rnd() * pool.length);
+    if (used.has(i)) continue;
+    used.add(i);
+    if (pool[i].src === "exam" && pool[i].figures && pool[i].figures.length > 1) continue;
+    chosen.push(pool[i]);
+  }
+  quiz = { mode: "daily", queue: chosen, retry: [], idx: 0, total: chosen.length,
+    gotPieces: 0, firstWrong: 0, answered: {}, inRetry: false, streak: 0, dailyCorrect: 0 };
   renderQuestion();
 }
 
@@ -228,8 +405,7 @@ function currentQ() { return quiz.queue[quiz.idx]; }
 
 function renderQuestion() {
   const q = currentQ();
-  const theme = quiz.mode === "level" ? THEMES[quiz.levelIdx] : THEMES[6];
-  const dots = quiz.mode === "level"
+  const dots = (quiz.mode === "level" || quiz.mode === "chapter" || quiz.mode === "daily")
     ? quiz.queue.map((qq, i) => {
         const st = quiz.answered[qq.id];
         return `<span class="qdot ${i === quiz.idx ? "on" : st === "ok" ? "ok" : st === "ng" ? "ng" : ""}"></span>`;
@@ -238,12 +414,21 @@ function renderQuestion() {
 
   let mini = "";
   if (quiz.mode === "level") {
-    const [c, r] = GRID[quiz.total] || [3, 3];
+    const [c] = GRID[quiz.total] || [3, 3];
     let tiles = "";
-    for (let i = 0; i < quiz.total; i++) tiles += `<i class="${i < quiz.gotPieces ? "got" : ""}"></i>`;
+    for (let i = 0; i < quiz.total; i++) tiles += `<i class="${i < quiz.gotPieces ? "got" : ""} ${i === quiz.gotPieces - 1 ? "pop" : ""}"></i>`;
     mini = `<div class="mini-puzzle" style="grid-template-columns:repeat(${c},1fr)">${tiles}</div>`;
+  } else if (quiz.streak >= 2) {
+    mini = `<div class="combo-chip">🔥${quiz.streak}</div>`;
+  }
+  if (quiz.mode === "level" && quiz.streak >= 2) {
+    mini = `<div class="combo-chip">🔥${quiz.streak}</div>` + mini;
   }
 
+  const isStudy = q.src === "study";
+  const meta = isStudy
+    ? `<span class="qtag">${SUBJ_NAME[q.subj]}</span><span class="qtag">${esc(CHAPTERS[q.chId].title)}</span>`
+    : `<span class="qtag">${SUBJ_NAME[q.subj]}</span><span class="qtag">${q.year} 年會考 第 ${q.no} 題</span>`;
   const figs = (q.figures || []).map(f => `<img src="figures/${f}" alt="題目附圖" loading="lazy">`).join("");
   const group = q.group ? `<details class="qgroup" open><summary>📖 題組文章</summary>${esc(q.group)}</details>` : "";
   const notes = (q.notes || []).length ? `<div class="qnotes">${q.notes.map(n => "📎 " + esc(n)).join("<br>")}</div>` : "";
@@ -257,23 +442,23 @@ function renderQuestion() {
       ${mini}
     </div>
     <div class="qcard">
-      <div class="qmeta">
-        <span class="qtag">${SUBJ_NAME[q.subj]}</span>
-        <span class="qtag">${q.year} 年會考 第 ${q.no} 題</span>
-        ${quiz.inRetry ? '<span class="qtag" style="background:#fdeaea;color:#c0392b">再挑戰</span>' : ""}
-      </div>
+      <div class="qmeta">${meta}${quiz.inRetry ? '<span class="qtag" style="background:#fdeaea;color:#c0392b">再挑戰</span>' : ""}</div>
       ${group}
       <div class="qstem">${esc(q.stem)}</div>
       <div class="qfigs">${figs}</div>
       ${notes}
       <div class="opts">${opts}</div>
       <div class="feedback" id="fb"></div>
+      <div id="explain"></div>
       <div id="next"></div>
     </div>
   </div>`);
 
   document.getElementById("back").onclick = () => {
-    if (quiz.mode === "level") showLevels(quiz.subj); else showWrongBook();
+    if (quiz.mode === "level") showLevels(quiz.subj);
+    else if (quiz.mode === "chapter") showChapter(quiz.chId);
+    else if (quiz.mode === "daily") showHome();
+    else showWrongBook();
   };
   app.querySelectorAll(".opt").forEach(btn => btn.onclick = () => answer(btn.dataset.k));
 }
@@ -288,83 +473,96 @@ function answer(k) {
     else btn.classList.add("dim");
   });
   const fb = document.getElementById("fb");
+  const firstTry = !quiz.inRetry && !(q.id in quiz.answered);
 
-  if (quiz.mode === "level") {
-    if (!quiz.inRetry && !(q.id in quiz.answered)) {
-      quiz.answered[q.id] = ok ? "ok" : "ng";
-      if (!ok) {
-        quiz.firstWrong++;
-        state.wrong[q.id] = { t: Date.now(), n: ((state.wrong[q.id] || {}).n || 0) + 1 };
-        save();
-      }
-    }
+  if (ok) {
+    quiz.streak++;
+    state.xp = (state.xp || 0) + (firstTry ? 2 : 1);
+    buzz(30);
+    if (quiz.streak >= 3) { sndCombo(); confettiBurst(10 + quiz.streak * 2); }
+    else { sndOk(); confettiBurst(); }
+  } else {
+    quiz.streak = 0;
+    sndBad(); buzz([60, 40, 60]);
+  }
+
+  if (quiz.mode === "review") {
     if (ok) {
-      quiz.gotPieces++;
-      confettiBurst();
-      fb.textContent = pick(["答對了！拿到一塊拼圖 🧩", "太棒了！🎀", "好厲害！💗", "美樂蒂為你歡呼 ✨"]);
-      fb.className = "feedback ok";
-    } else {
-      quiz.retry.push(q);
-      fb.textContent = `答錯了，正確答案是 (${q.answer})，等一下再挑戰一次！`;
-      fb.className = "feedback ng";
-    }
-  } else { // review
-    if (ok) {
-      confettiBurst();
       delete state.wrong[q.id];
       quiz.fixed++;
-      save();
       fb.textContent = "練會了！這題從錯題本消失囉 🎉";
       fb.className = "feedback ok";
     } else {
       state.wrong[q.id] = { t: Date.now(), n: ((state.wrong[q.id] || {}).n || 0) + 1 };
-      save();
       fb.textContent = `還是錯了，正確答案是 (${q.answer})，記起來！`;
       fb.className = "feedback ng";
     }
+  } else {
+    if (firstTry) {
+      quiz.answered[q.id] = ok ? "ok" : "ng";
+      if (ok && quiz.mode === "daily") quiz.dailyCorrect++;
+      if (!ok) {
+        quiz.firstWrong++;
+        state.wrong[q.id] = { t: Date.now(), n: ((state.wrong[q.id] || {}).n || 0) + 1 };
+      }
+    }
+    if (ok) {
+      quiz.gotPieces++;
+      const cheers = quiz.streak >= 3
+        ? [`連對 ${quiz.streak} 題！超級厲害 🔥`, `${quiz.streak} 連勝！美樂蒂跳起來了 🎀🔥`]
+        : ["答對了！🧩", "太棒了！🎀", "好厲害！💗", "美樂蒂為你歡呼 ✨"];
+      fb.textContent = pick(cheers);
+      fb.className = "feedback ok";
+    } else {
+      if (quiz.mode !== "daily") quiz.retry.push(q);
+      fb.textContent = `答錯了，正確答案是 (${q.answer})${quiz.mode !== "daily" ? "，等一下再挑戰一次！" : ""}`;
+      fb.className = "feedback ng";
+    }
+  }
+  save();
+
+  if (q.explain) {
+    document.getElementById("explain").innerHTML = `<div class="explain-box">💡 ${esc(q.explain)}</div>`;
   }
 
-  const nextWrap = document.getElementById("next");
   const btn = document.createElement("button");
   btn.className = "btn-primary";
   btn.textContent = nextLabel();
   btn.onclick = goNext;
-  nextWrap.appendChild(btn);
+  document.getElementById("next").appendChild(btn);
   btn.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-
 function nextLabel() {
   if (quiz.idx + 1 < quiz.queue.length) return "下一題 ➜";
-  if (quiz.mode === "level" && quiz.retry.length) return `再挑戰答錯的 ${quiz.retry.length} 題 ➜`;
-  return quiz.mode === "level" ? "看拼圖成果 🧩" : "完成複習 🎉";
+  if ((quiz.mode === "level" || quiz.mode === "chapter") && quiz.retry.length) return `再挑戰答錯的 ${quiz.retry.length} 題 ➜`;
+  if (quiz.mode === "level") return "看拼圖成果 🧩";
+  if (quiz.mode === "chapter") return "看成績 🏅";
+  if (quiz.mode === "daily") return "完成今日挑戰 🌞";
+  return "完成複習 🎉";
 }
 
 function goNext() {
-  if (quiz.idx + 1 < quiz.queue.length) {
-    quiz.idx++;
-    renderQuestion();
-    return;
-  }
-  if (quiz.mode === "level" && quiz.retry.length) {
-    quiz.queue = quiz.retry;
-    quiz.retry = [];
-    quiz.idx = 0;
-    quiz.inRetry = true;
-    renderQuestion();
-    return;
+  if (quiz.idx + 1 < quiz.queue.length) { quiz.idx++; renderQuestion(); return; }
+  if ((quiz.mode === "level" || quiz.mode === "chapter") && quiz.retry.length) {
+    quiz.queue = quiz.retry; quiz.retry = []; quiz.idx = 0; quiz.inRetry = true;
+    renderQuestion(); return;
   }
   if (quiz.mode === "level") showLevelResult();
+  else if (quiz.mode === "chapter") showChapterResult();
+  else if (quiz.mode === "daily") showDailyResult();
   else showReviewResult();
 }
 
+function starsOf() { return quiz.firstWrong === 0 ? 3 : quiz.firstWrong <= 2 ? 2 : 1; }
+
 function showLevelResult() {
-  const stars = quiz.firstWrong === 0 ? 3 : quiz.firstWrong <= 2 ? 2 : 1;
+  const stars = starsOf();
   const key = `${quiz.subj}-${quiz.levelIdx}`;
   const prev = state.levels[key] || {};
   state.levels[key] = { done: true, stars: Math.max(prev.stars || 0, stars) };
   save();
+  sndWin();
 
   const theme = THEMES[quiz.levelIdx];
   const [c, r] = GRID[quiz.total] || [3, 3];
@@ -382,15 +580,62 @@ function showLevelResult() {
     ${isLast ? "" : `<button class="btn-primary" id="nextlv">下一關 ➜</button>`}
     <button class="btn-ghost" id="backlv">回關卡地圖</button>
   </div>`);
-
   const covers = app.querySelectorAll(".puzzle-cover i");
   covers.forEach((el, i) => setTimeout(() => el.classList.add("open"), 350 + i * 240));
-  setTimeout(confettiBurst, 350 + covers.length * 240);
-
+  setTimeout(() => confettiBurst(24), 350 + covers.length * 240);
   const subj = quiz.subj, li = quiz.levelIdx;
   const nl = document.getElementById("nextlv");
   if (nl) nl.onclick = () => startQuiz(subj, li + 1);
   document.getElementById("backlv").onclick = () => showLevels(subj);
+}
+
+function showChapterResult() {
+  const stars = starsOf();
+  const prev = state.chapters[quiz.chId] || {};
+  state.chapters[quiz.chId] = { done: true, stars: Math.max(prev.stars || 0, stars) };
+  save();
+  sndWin(); confettiBurst(20);
+  const ch = CHAPTERS[quiz.chId];
+  h(`<div class="screen">
+    <div class="result-title">單元通過！</div>
+    <div class="result-stars">🏅 ${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>
+    <div class="stamp">${STUDY[ch.subj].emoji}</div>
+    <div class="result-note">《${esc(ch.title)}》練習完成！<br>${quiz.firstWrong === 0 ? "一次全對，這單元穩了 💪" : `答錯 ${quiz.firstWrong} 題已收進錯題本，重點再看一次吧`}</div>
+    <button class="btn-primary" id="backch">回重點頁</button>
+    <button class="btn-ghost" id="backsub">回單元列表</button>
+  </div>`);
+  document.getElementById("backch").onclick = () => showChapter(quiz.chId);
+  document.getElementById("backsub").onclick = () => showStudy(ch.subj);
+}
+
+function showDailyResult() {
+  const today = todayStr();
+  const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  if (state.daily.last !== today) {
+    state.daily.streak = state.daily.last === yesterday ? (state.daily.streak || 0) + 1 : 1;
+    state.daily.last = today;
+    save();
+  }
+  sndWin(); confettiBurst(24);
+  h(`<div class="screen">
+    <div class="result-title">今日挑戰完成！</div>
+    <div class="result-stars">🌞</div>
+    <div class="stamp">🔥 ${state.daily.streak}</div>
+    <div class="result-note">答對 ${quiz.dailyCorrect} / ${quiz.total} 題<br>已連續挑戰 ${state.daily.streak} 天，明天也要來喔！</div>
+    <button class="btn-primary" id="home">回首頁</button>
+  </div>`);
+  document.getElementById("home").onclick = showHome;
+}
+
+function showDailyDone() {
+  h(`<div class="screen">
+    <div class="result-title">今天已經挑戰過囉</div>
+    <div class="result-stars">✅</div>
+    <div class="result-note">連續 ${state.daily.streak} 天 🔥<br>明天再來拿新的 10 題！</div>
+    <button class="btn-primary" id="home">回首頁</button>
+  </div>`);
+  document.getElementById("home").onclick = showHome;
 }
 
 function showReviewResult() {
@@ -402,9 +647,30 @@ function showReviewResult() {
     <button class="btn-primary" id="backwb">回錯題本</button>
     <button class="btn-ghost" id="home">回首頁</button>
   </div>`);
-  confettiBurst();
+  sndWin(); confettiBurst();
   document.getElementById("backwb").onclick = showWrongBook;
   document.getElementById("home").onclick = showHome;
+}
+
+/* ---------- gallery ---------- */
+function showGallery() {
+  const cells = SUBJECTS.map(s => {
+    const items = [];
+    for (let i = 0; i < 10; i++) {
+      const rec = levelRec(s.key, i);
+      items.push(`<div class="gallery-cell">${rec && rec.done ? melodySVG(THEMES[i], i + 1) : `<div class="gallery-locked">？</div>`}</div>`);
+    }
+    return `<div class="section-title">${s.emoji} ${s.name}</div><div class="gallery-grid">${items.join("")}</div>`;
+  }).join("");
+  h(`<div class="screen">
+    <div class="topbar">
+      <button class="btn-back" id="back">‹</button>
+      <div><div class="topbar-title">🖼️ 美樂蒂圖鑑</div>
+      <div class="topbar-note">通關就能收集，全部集滿 30 張！</div></div>
+    </div>
+    ${cells}
+  </div>`);
+  document.getElementById("back").onclick = showHome;
 }
 
 /* ---------- wrong book ---------- */
@@ -413,10 +679,12 @@ function showWrongBook() {
   const items = ids.map(id => {
     const q = QINDEX[id];
     if (!q) return "";
+    const srcTag = q.src === "study"
+      ? `<span class="qtag">${esc(CHAPTERS[q.chId].title)}</span>`
+      : `<span class="qtag">${q.year} 年 第 ${q.no} 題</span>`;
     return `<div class="wrong-item">
       <div class="wrong-meta">
-        <span class="qtag">${SUBJ_NAME[q.subj]}</span>
-        <span class="qtag">${q.year} 年 第 ${q.no} 題</span>
+        <span class="qtag">${SUBJ_NAME[q.subj]}</span>${srcTag}
         ${state.wrong[id].n > 1 ? `<span class="qtag" style="background:#fdeaea;color:#c0392b">錯 ${state.wrong[id].n} 次</span>` : ""}
       </div>
       <div class="wrong-stem">${esc(q.stem.length > 64 ? q.stem.slice(0, 64) + "…" : q.stem)}</div>

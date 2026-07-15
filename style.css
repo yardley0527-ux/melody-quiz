@@ -157,3 +157,73 @@ body {
 
 .confetti { position: fixed; top: -12px; font-size: 20px; animation: fall linear forwards; z-index: 99; pointer-events: none; }
 @keyframes fall { to { transform: translateY(105vh) rotate(360deg); opacity: .7; } }
+
+/* ---------- home v2 ---------- */
+.home-head { position: relative; }
+.sound-btn {
+  position: absolute; right: 0; top: 0; border: 2px solid var(--pink-soft);
+  background: #fff; border-radius: 14px; width: 42px; height: 42px; font-size: 18px; cursor: pointer;
+}
+.title-chip {
+  display: inline-block; margin-top: 6px; background: #fff; border: 1.5px solid var(--pink-soft);
+  color: var(--rose); font-size: 12.5px; font-weight: 700; border-radius: 99px; padding: 4px 14px;
+}
+.section-title { font-size: 15px; font-weight: 800; color: var(--rose); margin: 20px 4px 2px; }
+.daily-card {
+  display: flex; align-items: center; gap: 14px; margin-top: 14px; cursor: pointer;
+  background: linear-gradient(90deg, #fff6da, #ffedbe); border: 2px solid #f2d98c;
+  border-radius: 22px; padding: 14px 18px; transition: transform .12s ease;
+}
+.daily-card:active { transform: scale(.97); }
+.daily-card.done { background: #f2fbf3; border-color: #bfe8c8; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 .subject-card { padding: 14px; gap: 8px; }
+.row2 .subject-emoji { font-size: 26px; width: 32px; }
+.row2 .subject-name { font-size: 15px; }
+.row2 .subject-progress { font-size: 11.5px; }
+
+/* ---------- study ---------- */
+.book-block { margin-top: 18px; }
+.book-title { font-size: 14px; font-weight: 800; color: #a06b84; margin: 0 4px 8px; }
+.chapter-row {
+  display: flex; align-items: center; gap: 12px; background: var(--card);
+  border: 2px solid var(--pink-soft); border-radius: 18px; padding: 12px 14px;
+  margin-top: 8px; cursor: pointer; transition: transform .12s ease;
+}
+.chapter-row:active { transform: scale(.98); }
+.chapter-badge { font-size: 24px; }
+.chapter-info { flex: 1; }
+.chapter-title { font-size: 15.5px; font-weight: 700; }
+.chapter-sub { font-size: 12px; color: #a06b84; margin-top: 2px; }
+
+.points-hint { font-size: 13px; color: #a06b84; margin: 6px 4px 10px; }
+.point-card {
+  display: flex; gap: 10px; align-items: flex-start; background: var(--card);
+  border: 2px solid var(--pink-soft); border-radius: 16px; padding: 12px 14px;
+  margin-top: 8px; cursor: pointer; font-size: 14.5px; line-height: 1.7;
+}
+.point-card.known { background: #fff0f6; border-color: var(--pink); }
+.point-check { font-size: 16px; flex: none; }
+
+/* ---------- quiz extras ---------- */
+.combo-chip {
+  flex: none; background: linear-gradient(135deg, #ffb75e, #ff5f8f); color: #fff;
+  font-weight: 800; font-size: 14px; border-radius: 99px; padding: 6px 12px;
+  animation: pulse .5s ease;
+}
+.mini-puzzle i.pop { animation: pulse .45s ease; }
+@keyframes pulse { 0% { transform: scale(.5); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.explain-box {
+  margin-top: 12px; background: #f2f9ff; border: 1.5px dashed #a8cdf0;
+  border-radius: 14px; padding: 11px 13px; font-size: 14px; line-height: 1.7; color: #33608c;
+}
+.stamp { text-align: center; font-size: 64px; margin: 16px 0 4px; animation: pulse .6s ease; }
+
+/* ---------- gallery ---------- */
+.gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.gallery-cell { border-radius: 16px; overflow: hidden; border: 2px solid var(--pink-soft); background: #fff; }
+.gallery-cell svg { display: block; width: 100%; height: auto; }
+.gallery-locked {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  font-size: 30px; color: #e5b6cd; background: var(--pink-bg); font-weight: 800;
+}
