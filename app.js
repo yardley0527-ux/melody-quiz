@@ -115,35 +115,35 @@ function melodySVG(theme, seed) {
   </linearGradient></defs>
   <rect width="320" height="320" fill="url(#bg${seed})"/>
   ${motifs}
-  <ellipse cx="160" cy="296" rx="130" ry="20" fill="#ffffff" opacity="0.55"/>
-  <g stroke="#d94f8c" stroke-width="3">
-    <ellipse cx="112" cy="86" rx="26" ry="54" fill="${t.hood}" transform="rotate(-24 112 86)"/>
-    <ellipse cx="208" cy="86" rx="26" ry="54" fill="${t.hood}" transform="rotate(24 208 86)"/>
+  <ellipse cx="160" cy="298" rx="130" ry="18" fill="#ffffff" opacity="0.55"/>
+  <!-- ears: tall, upright, part of the hood -->
+  <g stroke="#b07845" stroke-width="3.5">
+    <ellipse cx="124" cy="66" rx="27" ry="54" fill="${t.hood}" transform="rotate(-13 124 66)"/>
+    <ellipse cx="196" cy="66" rx="27" ry="54" fill="${t.hood}" transform="rotate(13 196 66)"/>
   </g>
-  <path d="M118 216 Q160 196 202 216 L216 274 Q160 292 104 274 Z" fill="#fff" stroke="#d94f8c" stroke-width="3"/>
-  <path d="M126 224 Q160 208 194 224 L200 252 Q160 264 120 252 Z" fill="${t.hood}" opacity="0.5"/>
-  <ellipse cx="112" cy="238" rx="15" ry="22" fill="#fff" stroke="#d94f8c" stroke-width="3" transform="rotate(18 112 238)"/>
-  <ellipse cx="208" cy="238" rx="15" ry="22" fill="#fff" stroke="#d94f8c" stroke-width="3" transform="rotate(-18 208 238)"/>
-  <circle cx="160" cy="152" r="64" fill="${t.hood}" stroke="#d94f8c" stroke-width="3"/>
-  <ellipse cx="160" cy="160" rx="47" ry="42" fill="#fff"/>
-  <ellipse cx="141" cy="158" rx="4.6" ry="6.4" fill="#3a2733"/>
-  <ellipse cx="179" cy="158" rx="4.6" ry="6.4" fill="#3a2733"/>
-  <circle cx="142.6" cy="155.6" r="1.5" fill="#fff"/>
-  <circle cx="180.6" cy="155.6" r="1.5" fill="#fff"/>
-  <ellipse cx="160" cy="171" rx="4.6" ry="3.4" fill="#f7c948"/>
-  <path d="M153 179 Q160 185 167 179" fill="none" stroke="#3a2733" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="128" cy="172" r="6.5" fill="#ffb0c8" opacity="0.75"/>
-  <circle cx="192" cy="172" r="6.5" fill="#ffb0c8" opacity="0.75"/>
+  <!-- body: white, small feet, paws together -->
+  <path d="M120 214 Q160 202 200 214 L208 258 Q208 280 184 283 L136 283 Q112 280 112 258 Z" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
+  <ellipse cx="138" cy="285" rx="17" ry="10" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
+  <ellipse cx="182" cy="285" rx="17" ry="10" fill="#fff" stroke="#b07845" stroke-width="3.5"/>
+  <ellipse cx="143" cy="234" rx="11" ry="16" fill="#fff" stroke="#b07845" stroke-width="3.5" transform="rotate(14 143 234)"/>
+  <ellipse cx="177" cy="234" rx="11" ry="16" fill="#fff" stroke="#b07845" stroke-width="3.5" transform="rotate(-14 177 234)"/>
+  <!-- hood wraps the whole head, chin included -->
+  <circle cx="160" cy="150" r="66" fill="${t.hood}" stroke="#b07845" stroke-width="3.5"/>
+  <!-- white face opening inside the hood -->
+  <ellipse cx="160" cy="161" rx="47" ry="43" fill="#fff"/>
+  <!-- eyes: small vertical ovals, wide apart -->
+  <ellipse cx="139" cy="161" rx="4.6" ry="6.8" fill="#2f2320"/>
+  <ellipse cx="181" cy="161" rx="4.6" ry="6.8" fill="#2f2320"/>
+  <circle cx="140.6" cy="158.4" r="1.5" fill="#fff"/>
+  <circle cx="182.6" cy="158.4" r="1.5" fill="#fff"/>
+  <!-- small yellow nose, no mouth -->
+  <ellipse cx="160" cy="174" rx="5.2" ry="4" fill="#f8c53f" stroke="#d9a13c" stroke-width="1.2"/>
+  <!-- flower on the hood, by the left ear -->
   <g>
-    ${[0,72,144,216,288].map(a => `<circle cx="${(104 + 11 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(58 + 11 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="7" fill="#ff5f8f" stroke="#d94f8c" stroke-width="1.5"/>`).join("")}
-    <circle cx="104" cy="58" r="6" fill="#ffd23e" stroke="#d9a13c" stroke-width="1.5"/>
+    ${[270,342,54,126,198].map(a => `<circle cx="${(103 + 10.5 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(96 + 10.5 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="6.6" fill="#ff6b81" stroke="#d94f5c" stroke-width="1.4"/>`).join("")}
+    <circle cx="103" cy="96" r="5.6" fill="#ffd23e" stroke="#d9a13c" stroke-width="1.4"/>
   </g>
-  <g stroke="#d94f8c" stroke-width="2">
-    <path d="M160 205 L142 195 Q136 205 142 214 Z" fill="#ff5f8f"/>
-    <path d="M160 205 L178 195 Q184 205 178 214 Z" fill="#ff5f8f"/>
-    <circle cx="160" cy="205" r="5.5" fill="#ff7ba6"/>
-  </g>
-  <text x="160" y="311" font-size="13" text-anchor="middle" fill="#c94277" font-weight="bold">${t.name}</text>
+  <text x="160" y="313" font-size="13" text-anchor="middle" fill="#c94277" font-weight="bold">${t.name}</text>
 </svg>`;
 }
 function mulberry(a) {
